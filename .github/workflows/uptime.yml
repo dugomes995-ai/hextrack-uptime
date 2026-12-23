@@ -58,6 +58,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # ponta do ramo: o contador muda enquanto a execução espera na fila
 
       - name: Sondar
         id: probe
@@ -90,10 +92,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh label create "$ROTULO" --color B60205 2>/dev/null || true
-          abertas="$(gh issue list --label "$ROTULO" --state open --json number -q 'length')"
-          if [ "$abertas" -gt 0 ]; then
-            echo "Já existe alerta aberto; não duplico."
-            exit 0
+          aberta="$(gh issue list --label "$ROTULO" --state open --json number -q '.[0].number // empty')"
+          if [ -n "$aberta" ]; then
+            # Alerta aberto não pode esconder queda maior: endereço novo avisa de novo.
+            visto="$(gh issue view "$aberta" --json body,comments -q '.body, .comments[].body')"
+            novas=''
+            while read -r _ url _; do
+              [ -z "$url" ] && continue
+              grep -qF -- "$url " <<< "$visto" || novas="$novas- $url"$' também caiu\n'
+            done < /tmp/falhas
+            if [ -z "$novas" ]; then
+              echo "Já existe alerta aberto para estes endereços; não duplico."
+              exit 0
+            fi
+            gh issue comment "$aberta" --body "$novas"
+            echo "::error::HexTrack: mais endereços fora do ar"
+            exit 1
           fi
           gh issue create \
             --title "${PREFIXO}HexTrack fora do ar — $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')" \

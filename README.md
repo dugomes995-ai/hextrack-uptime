@@ -19,14 +19,14 @@ endereços públicos:
 |---|---|---|
 | `api.hextrack.com.br/health` | 200 | API de pé |
 | `app.hextrack.com.br/login` | 200 | tela de pé |
-| `api.hextrack.com.br/r/uptime-sonda-inexistente` | 404 da aplicação | rota de link e banco de pé |
+| `api.hextrack.com.br/r/uptime-sonda-inexistente` | 404 da aplicação | rota de link e **leitura** do banco (não prova escrita) |
 
 Cada sonda tenta 3 vezes. O que falhar ganha uma **segunda opinião própria** por outra rede
 (`r.jina.ai`), porque a borda da hospedagem às vezes bloqueia o IP do runner com o serviço
 no ar. Só conta como fora o que as duas rotas não alcançam.
 
 - **Fora em 2 execuções seguidas** → abre uma issue `uptime-down` e a execução **falha**. O
-  GitHub manda e-mail pelos dois caminhos, uma vez por queda.
+  GitHub manda e-mail pelos dois caminhos, uma vez por queda. Se outro endereço cair com o alerta aberto, comenta e falha de novo.
 - **Voltou** → comenta e fecha a issue sozinho.
 
 A regra de sondagem está em [`scripts/sondar.sh`](scripts/sondar.sh); o teste, sem rede, em
