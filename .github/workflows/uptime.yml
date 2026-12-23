@@ -37,12 +37,16 @@ name: Checagem externa de uptime
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
   issues: write
   contents: write
+
+env:
+  ROTULO: uptime-down
+  PREFIXO: ''
 
 concurrency:
   group: uptime
@@ -55,55 +59,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Testar a regra de sondagem
+        run: scripts/test-sondar.sh
+
       - name: Sondar
         id: probe
         run: |
           set -uo pipefail
-
-          probe() {  # url, http esperado
-            for i in 1 2 3; do
-              got="$(curl -s -o /tmp/body -w '%{http_code}' --max-time 15 "$1" || echo erro)"
-              [ "$got" = "$2" ] && return 0
-              [ "$i" -lt 3 ] && sleep 20
-            done
-            echo "  - $1 respondeu $got (esperado $2)" >> /tmp/falhas
-            return 1
-          }
-
-          : > /tmp/falhas
-          probe "https://api.hextrack.com.br/health" 200 || true
-          probe "https://app.hextrack.com.br/login" 200 || true
-          probe "https://api.hextrack.com.br/r/campisos-meta" 302 || true
-
-          if [ ! -s /tmp/falhas ]; then
-            echo "estado=ok" >> "$GITHUB_OUTPUT"
-            echo "### Tudo respondendo"
-            exit 0
-          fi
-
-          echo "### Sondas diretas falharam"
-          cat /tmp/falhas
-
-          # Segunda opinião: mesmo alvo, rede de saída diferente do runner.
-          # O relay devolve 200 mesmo com upstream quebrado, então vale o CORPO,
-          # nunca o status.
-          relay=''
-          for i in 1 2; do
-            relay="$(curl -s --max-time 30 'https://r.jina.ai/https://api.hextrack.com.br/health' || true)"
-            case "$relay" in *'"status":"ok"'*) break ;; esac
-            [ "$i" -lt 2 ] && sleep 10
-          done
-
-          case "$relay" in
-            *'"status":"ok"'*)
-              echo "estado=bloqueio" >> "$GITHUB_OUTPUT"
-              echo "### Runner bloqueado na borda: serviço NO AR, confirmado por outra rede"
-              exit 0
-              ;;
-          esac
-
-          echo "### Segunda opinião também não alcançou"
-          echo "estado=fora" >> "$GITHUB_OUTPUT"
+          scripts/sondar.sh /tmp/falhas | tee /tmp/saida
+          estado="$(sed -n 's/^estado=//p' /tmp/saida | tail -1)"
+          echo "estado=$estado" >> "$GITHUB_OUTPUT"
           { echo 'falhas<<EOF'; cat /tmp/falhas; echo EOF; } >> "$GITHUB_OUTPUT"
 
       - name: Contar falhas seguidas
@@ -126,15 +91,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          abertas="$(gh issue list --label uptime-down --state open --json number -q 'length')"
+          gh label create "$ROTULO" --color B60205 2>/dev/null || true
+          abertas="$(gh issue list --label "$ROTULO" --state open --json number -q 'length')"
           if [ "$abertas" -gt 0 ]; then
             echo "Já existe alerta aberto; não duplico."
             exit 0
           fi
           gh issue create \
-            --title "HexTrack fora do ar — $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')" \
-            --label uptime-down \
-            --body "$(printf 'A checagem externa nao conseguiu falar com o HexTrack.\n\nSondas que falharam:\n%s\n\nEste alerta ja passou pelos dois filtros de alarme falso:\n- uma segunda rota, por outra rede, tambem nao alcancou o servico;\n- %s execucoes seguidas falharam, cada uma de um runner com IP diferente.\n\nOu seja: NAO e bloqueio de IP na borda da Hostinger. O servico esta inacessivel para todo mundo.\n\nProximo passo sem SSH: aba Actions do repo hextrack, workflow Runbook de emergencia (VPS), acao diagnostico.\n\nEste alerta fecha sozinho quando o servico voltar.\n' "${{ steps.probe.outputs.falhas }}" "${{ steps.contador.outputs.seguidas }}")"
+            --title "${PREFIXO}HexTrack fora do ar — $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')" \
+            --label "$ROTULO" \
+            --body "$(printf 'A checagem externa nao conseguiu falar com o HexTrack.\n\nSondas que falharam:\n%s\n\nEste alerta ja passou pelos dois filtros de alarme falso:\n- para cada endereco acima, uma segunda rota, por outra rede, tambem nao alcancou;\n- %s execucoes seguidas falharam, cada uma de um runner com IP diferente.\n\nOu seja: os enderecos listados estao fora. Se forem os tres, e o servidor inteiro.\n\nProximo passo sem SSH: aba Actions do repo hextrack, workflow Runbook de emergencia (VPS), acao diagnostico.\n\nEste alerta fecha sozinho quando o servico voltar.\n' "${{ steps.probe.outputs.falhas }}" "${{ steps.contador.outputs.seguidas }}")"
+          echo "::error::HexTrack fora do ar: alerta aberto"
+          exit 1
 
       - name: Fechar alerta se voltou
         if: steps.probe.outputs.estado == 'ok' || steps.probe.outputs.estado == 'bloqueio'
@@ -146,7 +114,7 @@ jobs:
           else
             nota="Servico normalizado em $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M'). Fechando."
           fi
-          for n in $(gh issue list --label uptime-down --state open --json number -q '.[].number'); do
+          for n in $(gh issue list --label "$ROTULO" --state open --json number -q '.[].number'); do
             gh issue comment "$n" --body "$nota"
             gh issue close "$n"
           done
