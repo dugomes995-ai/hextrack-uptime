@@ -59,9 +59,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Testar a regra de sondagem
-        run: scripts/test-sondar.sh
-
       - name: Sondar
         id: probe
         run: |
@@ -79,7 +76,8 @@ jobs:
           antes="$(cat state/falhas-seguidas 2>/dev/null || echo 0)"
           case '${{ steps.probe.outputs.estado }}' in
             fora) agora=$((antes + 1)) ;;
-            *)    agora=0 ;;
+            ok|bloqueio) agora=0 ;;
+            *)    agora="$antes" ;;
           esac
           mkdir -p state
           echo "$agora" > state/falhas-seguidas
@@ -152,3 +150,8 @@ jobs:
           git -c user.name='uptime-bot' -c user.email='info@hex8.ai' commit -qm "chore: $estado $agora"
           git pull --rebase -q
           git push -q
+
+      # Por último de propósito: teste quebrado avisa, mas nunca tranca a sondagem.
+      - name: Testar a regra de sondagem
+        if: always()
+        run: scripts/test-sondar.sh

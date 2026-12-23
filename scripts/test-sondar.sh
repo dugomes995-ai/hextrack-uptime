@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Roda sem rede: um curl falso responde conforme CENARIO.
 set -uo pipefail
+unset URL_API URL_APP URL_LINK
 aqui="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
