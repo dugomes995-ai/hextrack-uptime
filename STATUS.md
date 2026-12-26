@@ -1,4 +1,3 @@
-2026-12-23 03:37 UTC: runner bloqueado na borda da Hostinger, servico confirmado NO AR por outra rede
 2026-12-23 03:51 UTC: runner bloqueado na borda da Hostinger, servico confirmado NO AR por outra rede
 2026-12-23 03:56 UTC: runner bloqueado na borda da Hostinger, servico confirmado NO AR por outra rede
 2026-12-23 04:02 UTC: runner bloqueado na borda da Hostinger, servico confirmado NO AR por outra rede
@@ -58,3 +57,4 @@
 2026-12-25 21:53 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2026-12-25 23:31 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2026-12-25 23:44 UTC: sem resposta por duas rotas (falhas seguidas: 1)
+2026-12-26 00:34 UTC: sem resposta por duas rotas (falhas seguidas: 1)
