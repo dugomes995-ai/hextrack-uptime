@@ -1,4 +1,3 @@
-2026-12-27 09:42 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2026-12-27 11:44 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2026-12-27 12:29 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2026-12-27 12:51 UTC: sem resposta por duas rotas (falhas seguidas: 1)
@@ -58,3 +57,4 @@
 2026-12-31 16:57 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2026-12-31 18:53 UTC: sem resposta por duas rotas (falhas seguidas: 1)
 2027-01-01 00:10 UTC: tudo respondendo
+2027-01-01 06:59 UTC: sem resposta por duas rotas (falhas seguidas: 1)
